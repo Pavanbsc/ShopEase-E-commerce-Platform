@@ -33,6 +33,7 @@ import {
   getUserProfile,
   verifyPaymentOrder,
   updateUserProfile,
+  getProducts,
 } from '../services/api';
 import '../styles/checkout-redesign.css';
 
@@ -117,15 +118,30 @@ function Checkout() {
     const loadCheckoutData = async () => {
       setLoading(true);
       try {
-        const [profileData, storedCart] = await Promise.all([
+        const [profileData, storedCart, allProducts] = await Promise.all([
           getUserProfile(user.id),
           getCartItems(),
+          getProducts({ limit: 1000 }),
         ]);
+
+        // Enrich cart items with current product data (particularly images)
+        const productMap = new Map(allProducts.map(p => [p.id, p]));
+        const enrichedCart = storedCart.map(cartItem => {
+          const currentProduct = productMap.get(cartItem.productId);
+          if (currentProduct && currentProduct.images && currentProduct.images.length > 0) {
+            return {
+              ...cartItem,
+              image: currentProduct.images[0],
+              imageUrl: currentProduct.images[0],
+            };
+          }
+          return cartItem;
+        });
 
         const nextAddresses = Array.isArray(profileData?.addresses) ? profileData.addresses : [];
         setProfile(profileData);
         setAddresses(nextAddresses);
-        setCartItems(storedCart);
+        setCartItems(enrichedCart);
 
         const storageKey = `shopease_checkout_address_${user.id}`;
         const storedSelection = window.localStorage.getItem(storageKey);

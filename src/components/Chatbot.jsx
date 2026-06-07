@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from 'react';
 import { FaRobot, FaTimes, FaBox, FaArrowRight, FaCreditCard, FaHeadset } from 'react-icons/fa';
 import helpImage from '../assets/help.png';
 import '../styles/chatbot.css';
+import { getLoggedInUser, getOrdersForUser, getProductById } from '../services/api';
 
 const POS_KEY = 'se_chatbot_pos';
 
@@ -9,11 +10,17 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 const Chatbot = () => {
   const [open, setOpen] = useState(false);
+  const [isSuppressed, setIsSuppressed] = useState(false);
   const [messages, setMessages] = useState([]);
   const [userInput, setUserInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const [showWelcome, setShowWelcome] = useState(true);
   const [showGreeting, setShowGreeting] = useState(true);
+  const [conversationMode, setConversationMode] = useState(null); // 'track-order', 'product-help', 'returns', etc.
+  const [userOrders, setUserOrders] = useState([]);
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const [isLoadingOrders, setIsLoadingOrders] = useState(false);
+  const [searchProductName, setSearchProductName] = useState('');
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -106,16 +113,40 @@ const Chatbot = () => {
     }
   }, [open]);
 
+  // Hide chatbot whenever a modal/dialog is open on screen
+  useEffect(() => {
+    const checkSuppressed = () => {
+      const hasModal = Boolean(
+        document.querySelector('[role="dialog"][aria-modal="true"], .se-promo-modal-overlay')
+      );
+      setIsSuppressed(hasModal);
+      if (hasModal) {
+        setOpen(false);
+      }
+    };
+
+    checkSuppressed();
+    const observer = new MutationObserver(checkSuppressed);
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'aria-modal'],
+    });
+
+    return () => observer.disconnect();
+  }, []);
+
   const savePos = (p) => {
     try {
       localStorage.setItem(POS_KEY, JSON.stringify(p));
     } catch {}
   };
 
-  const addBotMessage = (text) => {
+  const addBotMessage = (text, options = null) => {
     setIsTyping(true);
     setTimeout(() => {
-      setMessages((prev) => [...prev, { type: 'bot', text, timestamp: new Date() }]);
+      setMessages((prev) => [...prev, { type: 'bot', text, options, timestamp: new Date() }]);
       setIsTyping(false);
     }, 600);
   };
@@ -123,42 +154,284 @@ const Chatbot = () => {
   const addUserMessage = (text) => {
     setMessages((prev) => [...prev, { type: 'user', text, timestamp: new Date() }]);
     setShowWelcome(false);
+  };
 
-    // Simulate bot response based on user message
-    const lowerText = text.toLowerCase();
-    let response = '';
+  const formatOrderMessage = (order) => {
+    const returnStatusLower = (order.returnStatus || '').toLowerCase();
+    const hasReturn = returnStatusLower && !['not_requested', 'none', ''].includes(returnStatusLower);
+    const status = hasReturn ? 'Product Returned' : (order.status || 'Processing');
+    const statusColor = {
+      'pending': '⏳',
+      'processing': '🔄',
+      'shipped': '📦',
+      'delivered': '✅',
+      'cancelled': '❌',
+    };
+    const icon = hasReturn ? '🔁' : (statusColor[(order.status || '').toLowerCase()] || '📋');
+    
+    return `${icon} **Order #${order.id}**\n• Date: ${new Date(order.createdAt).toLocaleDateString()}\n• Status: ${status}\n• Total: ₹${order.totalAmount || 0}\n• Items: ${order.items?.length || 0}`;
+  };
 
-    if (lowerText.includes('track') || lowerText.includes('order')) {
-      response = "I can help you track your order! Please provide your order ID and I'll get the latest status for you.";
-    } else if (lowerText.includes('product') || lowerText.includes('help')) {
-      response = "What specific product information do you need? I'm here to help with product descriptions, availability, or recommendations!";
-    } else if (lowerText.includes('return') || lowerText.includes('exchange')) {
-      response = "Our returns and exchanges are hassle-free! Tell me about the item you'd like to return, and I'll guide you through the process.";
-    } else if (lowerText.includes('payment') || lowerText.includes('refund')) {
-      response = "I can assist with payment and refund queries. What specific payment issue are you facing?";
-    } else if (lowerText.includes('support') || lowerText.includes('issue')) {
-      response = "I'm here to help! Could you describe the issue you're facing so I can assist you better?";
-    } else {
-      response = "Got it! How else can I assist you today? Feel free to ask about tracking orders, product help, returns, payments, or anything else!";
+  const formatProductMessage = (product) => {
+    if (!product) return 'Product not found.';
+    
+    return `📦 **${product.name}**\n\n**Price:** ₹${product.price}\n**Category:** ${product.category}\n**Stock:** ${product.stock > 0 ? `${product.stock} items available` : 'Out of stock'}\n\n**Description:**\n${product.description || 'No description available'}\n\n**Rating:** ${product.rating ? `${product.rating}/5 ⭐` : 'Not rated yet'}\n**Warranty:** ${product.warranty || 'N/A'}`;
+  };
+
+  const fetchUserOrders = async (mode = 'track-order') => {
+    setIsLoadingOrders(true);
+    try {
+      const user = getLoggedInUser();
+      if (!user) {
+        addBotMessage("Please log in to track your orders. You'll need to provide your credentials to access your order history.");
+        setConversationMode(null);
+        setIsLoadingOrders(false);
+        return;
+      }
+
+      let orders = await getOrdersForUser(user.id);
+      
+      // Filter orders based on mode - handle case-insensitive status
+      if (orders && orders.length > 0) {
+        if (mode === 'track-order') {
+          // Show only non-delivered orders (Pending, Processing, Shipped)
+          orders = orders.filter(o => {
+            const status = (o.status || '').toLowerCase();
+            return status !== 'delivered' && status !== 'cancelled';
+          });
+        } else if (mode === 'product-help') {
+          // Show only delivered or cancelled orders
+          orders = orders.filter(o => {
+            const status = (o.status || '').toLowerCase();
+            return status === 'delivered' || status === 'completed' || status === 'done' || status === 'cancelled';
+          });
+        } else if (mode === 'returns') {
+          // Show only cancelled orders
+          orders = orders.filter(o => {
+            const status = (o.status || '').toLowerCase();
+            return status === 'cancelled' || status === 'return_requested' || status === 'returned';
+          });
+        }
+      }
+
+      if (orders && orders.length > 0) {
+        setUserOrders(orders);
+        const orderListText = `Great! You have ${orders.length} order${orders.length > 1 ? 's' : ''}. Here they are:`;
+        addBotMessage(orderListText);
+        setMessages((prev) => [...prev, { 
+          type: 'bot', 
+          orderList: orders,
+          timestamp: new Date() 
+        }]);
+      } else {
+        const noOrdersMessages = {
+          'track-order': "You don't have any pending orders. All your orders have been delivered! 🎉",
+          'product-help': "You don't have any delivered orders yet to check product details.",
+          'returns': "Great news! You don't have any cancelled orders.",
+        };
+        addBotMessage(noOrdersMessages[mode] || "No orders found.");
+        setConversationMode(null);
+      }
+    } catch (error) {
+      addBotMessage("Sorry, I'm having trouble fetching your orders. Please try again later or contact our support team.");
+      setConversationMode(null);
+    } finally {
+      setIsLoadingOrders(false);
+    }
+  };
+
+  const handleOrderSelection = async (order) => {
+    setSelectedOrder(order);
+    addUserMessage(`Show me details for Order #${order.id}`);
+    
+    // Format address properly - check multiple field variations
+    let addressText = 'Not specified';
+    
+    // Check all possible address fields
+    const possibleAddressFields = [
+      order.deliveryAddress,
+      order.shippingAddress,
+      order.address,
+      order.billingAddress,
+      order.recipientAddress,
+      order.orderAddress
+    ];
+    
+    for (const addr of possibleAddressFields) {
+      if (addr) {
+        if (typeof addr === 'string' && addr.trim()) {
+          addressText = addr;
+          break;
+        } else if (typeof addr === 'object') {
+          const parts = [];
+          if (addr.street || addr.Address) parts.push(addr.street || addr.Address);
+          if (addr.city || addr.City) parts.push(addr.city || addr.City);
+          if (addr.state || addr.State) parts.push(addr.state || addr.State);
+          if (addr.pincode || addr.zipCode || addr.Pincode || addr.ZipCode) 
+            parts.push(addr.pincode || addr.zipCode || addr.Pincode || addr.ZipCode);
+          if (addr.country || addr.Country) parts.push(addr.country || addr.Country);
+          
+          if (parts.length > 0) {
+            addressText = parts.join(', ');
+            break;
+          }
+        }
+      }
     }
 
-    addBotMessage(response);
+    // If backend uses separate address fields (addressLine1, city, postalCode, etc.), assemble them
+    if (addressText === 'Not specified') {
+      const addrParts = [];
+      if (order.addressLine1) addrParts.push(order.addressLine1);
+      if (order.addressLine2) addrParts.push(order.addressLine2);
+      const cityState = [order.city, order.state].filter(Boolean).join(', ');
+      if (cityState) addrParts.push(cityState + (order.postalCode ? ` - ${order.postalCode}` : ''));
+      else if (order.postalCode) addrParts.push(order.postalCode);
+      if (order.country) addrParts.push(order.country);
+
+      const contactParts = [];
+      if (order.name) contactParts.push(order.name);
+      if (order.phone) contactParts.push(`Phone: ${order.phone}`);
+
+      if (addrParts.length > 0) {
+        // Prefer showing contact (name/phone) followed by assembled address
+        addressText = (contactParts.length > 0 ? contactParts.join(' — ') + ' — ' : '') + addrParts.join(', ');
+      }
+    }
+    
+    const orderDetails = `
+📋 **Order Details**
+
+**Order ID:** ${order.id}
+**Order Date:** ${new Date(order.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' })}
+**Status:** ${order.status || 'Processing'}
+**Total Amount:** ₹${order.totalAmount || 0}
+
+**Items Ordered:**
+${order.items?.map((item, i) => {
+  const itemInfo = `${i + 1}. ${item.productName || 'Product'}`;
+  const qty = item.quantity || 1;
+  const price = item.price || 0;
+  const subtotal = price * qty;
+  return `  ${itemInfo}\n     Qty: ${qty} × ₹${price} = ₹${subtotal}`;
+}).join('\n') || 'No items'}
+
+**Delivery Address:**
+📍 ${addressText}
+
+**Estimated Delivery:** ${order.expectedDeliveryDate ? new Date(order.expectedDeliveryDate).toLocaleDateString('en-IN') : 'To be updated'}
+
+${order.trackingNumber ? `**Tracking Number:** ${order.trackingNumber}` : ''}
+
+Is there anything specific about this order you'd like help with?`;
+
+    addBotMessage(orderDetails);
+  };
+
+  const handleProductSearch = async (productName) => {
+    if (!productName.trim()) {
+      addBotMessage("Please provide a product name to search for.");
+      return;
+    }
+
+    setIsLoadingOrders(true);
+    try {
+      // For now, we'll show a message asking for product ID
+      // In a real scenario, you'd have a search endpoint
+      addBotMessage(`I couldn't find a direct search endpoint. However, you can browse our products by category on the main page. What category interests you? (Electronics, Fashion, Mobiles, Laptops, etc.)`);
+    } catch (error) {
+      addBotMessage("I'm having trouble searching for products. Please try browsing our categories on the main page.");
+    } finally {
+      setIsLoadingOrders(false);
+    }
   };
 
   const handleQuickAction = (action) => {
-    const messages = {
-      track: "I'd like to track my order",
-      product: "I need product help",
-      returns: "I want to return or exchange an item",
-      payments: "I have a payment question",
-      support: "I need immediate support",
-    };
-    addUserMessage(messages[action]);
+    if (action === 'track') {
+      setConversationMode('track-order');
+      addUserMessage("I'd like to track my orders");
+      addBotMessage("Fetching your active orders...");
+      fetchUserOrders('track-order');
+    } else if (action === 'product') {
+      setConversationMode('product-help');
+      addUserMessage("I need product help");
+      addBotMessage("Fetching your completed orders to show product details...");
+      fetchUserOrders('product-help');
+    } else if (action === 'returns') {
+      setConversationMode('returns');
+      addUserMessage("I want to return or exchange an item");
+      addBotMessage("Fetching your cancelled orders...");
+      fetchUserOrders('returns');
+    } else if (action === 'payments') {
+      addUserMessage("I have a payment question");
+      const paymentInfo = `
+💳 **Payment & Refund Help**
+
+**Payment Methods Accepted:**
+✓ Credit/Debit Cards (Visa, Mastercard, Amex)
+✓ Net Banking
+✓ UPI (Google Pay, PhonePe, PayTM)
+✓ Wallet
+✓ EMI Options (on selected orders)
+
+**Common Payment Issues:**
+
+🔴 **Payment Failed**: Retry payment. Check your card/account details. Contact your bank if issue persists.
+
+🟡 **Amount Deducted but Order Not Placed**: Our system is verifying. If not resolved in 24 hours, contact support.
+
+🟢 **Refund Status**: Refunds appear in 3-5 business days after verification. Check your bank account.
+
+**Refund Exceptions:**
+• Cancelled orders: 3-5 business days
+• Failed payments: Already reversed by bank
+• Returns: 3-5 days after inspection
+
+**Need more help?** Contact our support team!`;
+      addBotMessage(paymentInfo);
+    } else if (action === 'support') {
+      addUserMessage("I need immediate support");
+      const supportInfo = `
+📞 **Customer Support**
+
+We're here to help 24/7!
+
+**Support Channels:**
+📧 Email: support@shopease.com
+💬 Live Chat: Available 9 AM - 9 PM IST
+📱 Mobile App: Chat feature in your profile
+☎️ Phone: +91-XXXX-XXXX-XXXX (coming soon)
+
+**Response Times:**
+• Chat: Usually within 5-10 minutes
+• Email: Within 24 hours
+• Phone: Connect immediately during business hours
+
+**For Urgent Issues:**
+1. Order not placed successfully
+2. Payment issues
+3. Damaged product delivery
+4. Missing items
+
+What's your concern? I'll help or connect you with our team!`;
+      addBotMessage(supportInfo);
+    }
   };
 
   const handleSendMessage = () => {
     if (!userInput.trim()) return;
-    addUserMessage(userInput);
+    
+    if (conversationMode === 'product-help') {
+      addUserMessage(userInput);
+      handleProductSearch(userInput);
+    } else if (conversationMode === 'track-order') {
+      // Generic response for other queries during order tracking
+      addUserMessage(userInput);
+      addBotMessage("You can select one of your orders above to view details, or type 'back' to return to the main menu.");
+    } else {
+      addUserMessage(userInput);
+    }
+    
     setUserInput('');
   };
 
@@ -220,8 +493,12 @@ const Chatbot = () => {
     ? { left: `${pos.x}px`, top: `${pos.y}px`, right: 'auto', bottom: 'auto' }
     : undefined;
 
+  const rootStyle = isSuppressed
+    ? { ...(fabStyle || {}), display: 'none' }
+    : fabStyle;
+
   return (
-    <div className="se-chatbot-root" style={fabStyle}>
+    <div className="se-chatbot-root" style={rootStyle}>
       {!open && showGreeting && (
         <div className="se-greeting-bubble">
           <div className="se-greeting-content">
@@ -273,10 +550,49 @@ const Chatbot = () => {
             )}
 
             {messages.map((msg, idx) => (
-              <div key={idx} className={`se-message se-message-${msg.type}`}>
-                <div className="se-message-bubble">
-                  {msg.text}
-                </div>
+              <div key={idx}>
+                {msg.orderList && (
+                  <div className="se-order-list">
+                    {msg.orderList.map((order) => (
+                      <div
+                        key={order.id}
+                        className="se-order-item"
+                        onClick={() => handleOrderSelection(order)}
+                      >
+                        <div className="se-order-item-header">
+                          <span className="se-order-id">Order #{order.id}</span>
+                          <span className={`se-order-status se-status-${order.status?.toLowerCase().replace(' ', '-')}`}>
+                            {order.status || 'Processing'}
+                          </span>
+                        </div>
+                        <div className="se-order-item-details">
+                          <p>📅 {new Date(order.createdAt).toLocaleDateString()}</p>
+                          <p>💰 ₹{order.totalAmount || 0}</p>
+                          <p>📦 {order.items?.length || 0} items</p>
+                          <p>📍 {order.deliveryAddress ? (typeof order.deliveryAddress === 'string' ? order.deliveryAddress.substring(0, 40) + (order.deliveryAddress.length > 40 ? '...' : '') : 'Address on file') : 'Not specified'}</p>
+                        </div>
+                        <button className="se-order-select-btn">View Details ↗</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {msg.type && !msg.orderList && (
+                  <div className={`se-message se-message-${msg.type}`}>
+                    <div className="se-message-bubble">
+                      {msg.text && msg.text.split('\n').map((line, i) => (
+                        <div key={i}>
+                          {line.includes('**') ? (
+                            line.split(/\*\*(.*?)\*\*/).map((part, j) => 
+                              j % 2 === 1 ? <strong key={j}>{part}</strong> : <span key={j}>{part}</span>
+                            )
+                          ) : (
+                            line
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
 
@@ -320,20 +636,36 @@ const Chatbot = () => {
           )}
 
           <div className="se-chatbot-input-area">
+            {conversationMode && (
+              <button
+                className="se-back-btn"
+                onClick={() => {
+                  setConversationMode(null);
+                  setSelectedOrder(null);
+                  setUserOrders([]);
+                  setSearchProductName('');
+                  setMessages([]);
+                  setShowWelcome(true);
+                }}
+                title="Back to main menu"
+              >
+                ← Back
+              </button>
+            )}
             <input
               ref={inputRef}
               type="text"
-              placeholder="Type your message..."
+              placeholder={conversationMode === 'product-help' ? "Enter product name..." : "Type your message..."}
               value={userInput}
               onChange={(e) => setUserInput(e.target.value)}
               onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
               className="se-input-field"
-              disabled={isTyping}
+              disabled={isTyping || isLoadingOrders}
             />
             <button
               className="se-send-btn"
               onClick={handleSendMessage}
-              disabled={!userInput.trim() || isTyping}
+              disabled={!userInput.trim() || isTyping || isLoadingOrders}
               aria-label="Send message"
             >
               →

@@ -60,6 +60,12 @@ public class UserEntity {
     @Column(name = "profile_image", columnDefinition = "LONGTEXT")
     private String profileImage;
 
+    @Column(name = "wallet_balance_paise", nullable = false)
+    private Long walletBalancePaise = 0L;
+
+    @Column(name = "wallet_updated_at")
+    private LocalDateTime walletUpdatedAt;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -71,11 +77,17 @@ public class UserEntity {
         LocalDateTime now = LocalDateTime.now();
         createdAt = now;
         updatedAt = now;
+        if (walletBalancePaise == null) {
+            walletBalancePaise = 0L;
+        }
     }
 
     @PreUpdate
     public void onUpdate() {
         updatedAt = LocalDateTime.now();
+        if (walletBalancePaise == null) {
+            walletBalancePaise = 0L;
+        }
     }
 
     public Long getId() {
@@ -164,6 +176,22 @@ public class UserEntity {
 
     public void setProfileImage(String profileImage) {
         this.profileImage = profileImage;
+    }
+
+    public Long getWalletBalancePaise() {
+        return walletBalancePaise;
+    }
+
+    public void setWalletBalancePaise(Long walletBalancePaise) {
+        this.walletBalancePaise = walletBalancePaise;
+    }
+
+    public LocalDateTime getWalletUpdatedAt() {
+        return walletUpdatedAt;
+    }
+
+    public void setWalletUpdatedAt(LocalDateTime walletUpdatedAt) {
+        this.walletUpdatedAt = walletUpdatedAt;
     }
 
     public LocalDateTime getCreatedAt() {

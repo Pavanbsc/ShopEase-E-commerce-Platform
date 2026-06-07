@@ -18,9 +18,8 @@ import Orders from './pages/Orders';
 import TrackOrder from './pages/TrackOrder';
 import Profile from './pages/Profile';
 import AdminOrders from './pages/AdminOrders';
-import { isUserLoggedIn, getLoggedInUser } from './services/api';
 import Chatbot from './components/Chatbot';
-import './styles/chatbot.css';
+import { isUserLoggedIn, getLoggedInUser } from './services/api';
 
 function ProtectedRoute({ children }) {
   const navigate = useNavigate();
@@ -43,6 +42,7 @@ function ProtectedRoute({ children }) {
 function App() {
   const [loginState, setLoginState] = useState(isUserLoggedIn());
   const location = useLocation();
+  const isHomePage = location.pathname === '/home';
 
   useEffect(() => {
     // Check if user is already logged in on app mount
@@ -97,7 +97,7 @@ function App() {
       <Route path="/admin-inventory" element={<ProtectedRoute><AdminInventory /></ProtectedRoute>} />
       <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-      {location.pathname === '/home' ? <Chatbot /> : null}
+      {loginState && isHomePage && <Chatbot />}
     </>
   );
 }

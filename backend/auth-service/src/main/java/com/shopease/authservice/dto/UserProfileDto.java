@@ -12,6 +12,8 @@ public record UserProfileDto(
         String gender,
         String address,
         String profileImage,
+        Long walletBalancePaise,
+        String walletUpdatedAt,
         List<AddressDto> addresses
 ) {
 }

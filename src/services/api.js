@@ -144,13 +144,13 @@ export const DEMO_CATEGORIES = [
   { id: 10, name: 'Groceries', slug: slugify('Groceries'), description: 'Fresh groceries and daily essentials.', image: '/src/assets/Category/Groceries.png' },
   { id: 11, name: 'Jewelry', slug: slugify('Jewelry'), description: 'Elegant jewelry and accessories.', image: '/src/assets/Category/Jewelry.png' },
   { id: 12, name: 'Automotive', slug: slugify('Automotive'), description: 'Car accessories and auto parts.', image: '/src/assets/Category/Automotive.png', subcategories: [
-      { name: 'Car Accessories', slug: slugify('Car Accessories') },
-      { name: 'Bike Accessories', slug: slugify('Bike Accessories') },
-      { name: 'Maintenance', slug: slugify('Maintenance') },
-      { name: 'Safety', slug: slugify('Safety') },
+     { name: 'Car Accessories', slug: slugify('Car Accessories'), image: '/src/assets/Category/subcat/car.jpg' },
+     { name: 'Bike Accessories', slug: slugify('Bike Accessories'), image: '/src/assets/Category/subcat/bike.jpg' },
+     { name: 'Maintenance', slug: slugify('Maintenance'), image: '/src/assets/Category/subcat/maintainence.jpg' },
+     { name: 'Safety', slug: slugify('Safety'), image: '/src/assets/Category/subcat/safety.jpg' },
     ] },
-  { id: 13, name: 'Pet Supplies', slug: slugify('Pet Supplies'), description: 'Everything for your pets.', image: '/src/assets/Category/PetSupplies.png' },
-  { id: 14, name: 'Toys & Games', slug: slugify('Toys & Games'), description: 'Fun toys and games for all ages.', image: '/src/assets/Category/Toys&Games1.png' },
+  { id: 17, name: 'Pet Supplies', slug: slugify('Pet Supplies'), description: 'Everything for your pets.', image: '/src/assets/Category/PetSupplies.png' },
+  { id: 18, name: 'Toys & Games', slug: slugify('Toys & Games'), description: 'Fun toys and games for all ages.', image: '/src/assets/Category/Toys&Games1.png' },
 ];
 
 const CATEGORY_BY_NAME = Object.fromEntries(DEMO_CATEGORIES.map((category) => [category.name, category]));
@@ -195,6 +195,7 @@ const normalizeUser = (user) => ({
   name: user.name,
   email: user.email,
   role: user.role || 'USER',
+  walletBalancePaise: user.walletBalancePaise ?? 0,
 });
 
 const persistSession = (user, token) => {
@@ -307,6 +308,24 @@ export const getUserProfile = async (userId) => {
   return data;
 };
 
+export const getWalletSummary = async (userId) => {
+  if (!userId) {
+    throw createApiError('User id is required', 400);
+  }
+
+  const { data } = await authClient.get(`/users/${userId}/wallet`);
+  return data;
+};
+
+export const getWalletTransactions = async (userId) => {
+  if (!userId) {
+    throw createApiError('User id is required', 400);
+  }
+
+  const { data } = await authClient.get(`/users/${userId}/wallet/transactions`);
+  return Array.isArray(data) ? data : [];
+};
+
 export const updateUserProfile = async (userId, payload = {}) => {
   if (!userId) {
     throw createApiError('User id is required', 400);
@@ -389,7 +408,20 @@ export const getAdminUsers = async () => {
 };
 
 // Product service helpers
-const PRODUCT_BASE = import.meta.env.VITE_PRODUCT_API_URL || 'http://localhost:8083/api/products';
+// Normalize VITE_PRODUCT_API_URL to avoid protocol-less values like ":8083/..."
+const rawProductBase = import.meta.env.VITE_PRODUCT_API_URL || '';
+function normalizeProductBase(raw) {
+  if (!raw) return 'http://localhost:8083/api/products';
+  const trimmed = String(raw).trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^:\/\//.test(trimmed)) return 'http:' + trimmed; // //host/path
+  if (/^:/.test(trimmed)) return 'http://localhost' + trimmed; // :8083/...
+  if (/^\//.test(trimmed)) return 'http://localhost' + trimmed; // /api/...
+  // fallback: assume host:port/path or host/path
+  return 'http://' + trimmed;
+}
+
+const PRODUCT_BASE = normalizeProductBase(rawProductBase);
 const PRODUCT_BASE_CANDIDATES = [
   PRODUCT_BASE,
   'http://127.0.0.1:8083/api/products',
@@ -400,11 +432,49 @@ const PRODUCT_BASE_CANDIDATES = [
 const CART_BASE = import.meta.env.VITE_CART_API_URL || 'http://localhost:8085/api/cart';
 const ORDER_BASE = import.meta.env.VITE_ORDER_API_URL || 'http://localhost:8086/api/orders';
 
+// Order service candidates for different backend setups (with/without /api, different host bindings)
+const ORDER_BASE_CANDIDATES = [
+  ORDER_BASE,
+  'http://127.0.0.1:8086/api/orders',
+  'http://127.0.0.1:8086/orders',
+  '/api/orders',
+  '/orders',
+];
+
 const SHOPPING_KEYS = {
   cartItems: 'shopease_cart_items',
   cartCount: 'shopease_cart_count',
   wishlistItems: 'shopease_wishlist_items',
 };
+
+// Demo orders used as a local fallback for development
+export const DEMO_ORDERS = [
+  {
+    id: 101,
+    userId: 5,
+    createdAt: new Date().toISOString(),
+    status: 'Delivered',
+    totalAmountPaise: 249990,
+    totalAmount: 2499.90,
+    items: [
+      { id: 1, productId: 1001, productName: 'Wireless Headphones', quantity: 1, pricePaise: 99990, imageUrl: '' },
+      { id: 2, productId: 1002, productName: 'USB-C Charger', quantity: 2, pricePaise: 75000, imageUrl: '' },
+    ],
+    deliveryAddress: '123, Demo Street, Bangalore, KA - 560001',
+  },
+  {
+    id: 102,
+    userId: 5,
+    createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7).toISOString(),
+    status: 'Shipped',
+    totalAmountPaise: 499900,
+    totalAmount: 4999.00,
+    items: [
+      { id: 3, productId: 2001, productName: 'Gaming Mouse', quantity: 1, pricePaise: 199900, imageUrl: '' },
+    ],
+    deliveryAddress: 'Apartment 9, Demo Residency, Mumbai, MH - 400001',
+  },
+];
 
 const mapProductRecord = (product) => ({
   ...product,
@@ -483,8 +553,17 @@ const writeLocalCollection = (key, value) => {
 
 const emitCartUpdated = (items) => {
   const count = items.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
+  const prev = window.localStorage.getItem(SHOPPING_KEYS.cartCount);
+  const prevCount = prev !== null ? Number(prev) : null;
   window.localStorage.setItem(SHOPPING_KEYS.cartCount, String(count));
-  window.dispatchEvent(new Event('cartUpdated'));
+ 
+  if (prevCount !== count) {
+    try {
+      window.dispatchEvent(new Event('cartUpdated'));
+    } catch (e) {
+     
+    }
+  }
 };
 
 // Cart API functions - use backend database instead of localStorage
@@ -498,7 +577,13 @@ export const getCartItems = async () => {
 
     const { data } = await axios.get(`${CART_BASE}/user/${user.id}`);
     const items = data?.items || [];
-    emitCartUpdated(items);
+
+    try {
+      const count = items.reduce((acc, item) => acc + Number(item.quantity || 0), 0);
+      window.localStorage.setItem(SHOPPING_KEYS.cartCount, String(count));
+    } catch (e) {
+      // ignore localStorage errors
+    }
     return items;
   } catch (err) {
     console.error('Error fetching cart from API:', err);
@@ -514,6 +599,7 @@ export const addProductToCart = async (product, quantity = 1) => {
     }
 
     const qty = Math.max(1, Number(quantity || 1));
+    const firstImage = product.imageUrl || product.images?.[0] || product.image || '';
     const cartItem = {
       productId: Number(product.id),
       productName: product.name,
@@ -521,7 +607,8 @@ export const addProductToCart = async (product, quantity = 1) => {
       quantity: qty,
       price: Number(product.price ?? product.finalPrice ?? 0),
       originalPrice: Number(product.originalPrice ?? product.price ?? 0),
-      imageUrl: product.imageUrl || product.images?.[0] || '',
+      image: firstImage,
+      imageUrl: firstImage,
       sellerName: product.sellerName || product.seller?.name || '',
       category: typeof product.category === 'object' ? product.category?.name : product.category,
       stockQuantity: Number(product.stockQuantity ?? product.stock ?? 0),
@@ -599,8 +686,51 @@ export const getOrdersForUser = async (userId) => {
   if (!userId) {
     throw createApiError('User id is required', 400);
   }
-  const { data } = await axios.get(`${ORDER_BASE}/user/${userId}`);
-  return Array.isArray(data) ? data : [];
+  // If explicit dev mock enabled, return demo orders for convenience
+  const useMock = String(import.meta.env.VITE_USE_MOCK_ORDERS || '').toLowerCase() === 'true';
+  if (useMock) {
+    return DEMO_ORDERS.filter((o) => Number(o.userId) === Number(userId));
+  }
+
+  let lastError = null;
+
+  // Try common endpoint shapes until one succeeds
+  const endpoints = [];
+  for (const base of ORDER_BASE_CANDIDATES) {
+    endpoints.push(`${base}/user/${userId}`);
+    endpoints.push(`${base}/users/${userId}`);
+    endpoints.push(`${base}/${userId}`);
+    endpoints.push(`${base}?userId=${userId}`);
+    endpoints.push(`${base}/by-user/${userId}`);
+  }
+
+  for (const url of endpoints) {
+    try {
+      const { data } = await axios.get(url);
+      // normalize result: backend might return { items: [...] } or array
+      const items = Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.Orders) ? data.Orders : []));
+      if (Array.isArray(items)) {
+        return items;
+      }
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  const message =
+    lastError?.response?.data?.message ||
+    lastError?.message ||
+    'Unable to load orders from backend. Ensure order-service is running on port 8086.';
+  console.error('getOrdersForUser failed for user', userId, lastError);
+
+  // If backend unreachable but developer didn't enable VITE_USE_MOCK_ORDERS, still return demo orders
+  // to avoid blocking local development — log a clear warning.
+  if (import.meta.env.DEV) {
+    console.warn('Falling back to DEMO_ORDERS because order-service could not be reached. Set VITE_USE_MOCK_ORDERS=true to use mocks explicitly.');
+    return DEMO_ORDERS.filter((o) => Number(o.userId) === Number(userId));
+  }
+
+  throw createApiError(message, lastError?.response?.status || 500);
 };
 
 export const getOrderById = async (orderId) => {
@@ -621,6 +751,36 @@ export const updateOrderStatus = async (orderId, status) => {
     throw createApiError('Order id and status are required', 400);
   }
   const { data } = await axios.put(`${ORDER_BASE}/${orderId}/status`, { status }, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return data;
+};
+
+export const cancelOrder = async (orderId, reason) => {
+  if (!orderId) {
+    throw createApiError('Order id is required', 400);
+  }
+  const { data } = await axios.put(`${ORDER_BASE}/${orderId}/cancel`, { reason }, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return data;
+};
+
+export const requestReturnForOrder = async (orderId, reason) => {
+  if (!orderId) {
+    throw createApiError('Order id is required', 400);
+  }
+  const { data } = await axios.post(`${ORDER_BASE}/${orderId}/return`, { reason }, {
+    headers: { 'Content-Type': 'application/json' },
+  });
+  return data;
+};
+
+export const updateReturnStatus = async (orderId, returnStatus, note = '') => {
+  if (!orderId || !returnStatus) {
+    throw createApiError('Order id and return status are required', 400);
+  }
+  const { data } = await axios.put(`${ORDER_BASE}/${orderId}/return/status`, { returnStatus, note }, {
     headers: { 'Content-Type': 'application/json' },
   });
   return data;

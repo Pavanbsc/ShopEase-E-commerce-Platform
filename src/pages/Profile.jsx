@@ -20,12 +20,39 @@ import {
   FaEye,
   FaEyeSlash,
   FaLock,
+  FaWallet,
 } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import TopNavbar from '../components/TopNavbar';
 import Footer from '../components/Footer';
-import { getLoggedInUser, getUserProfile, logoutUser, updateUserProfile } from '../services/api';
+import { getLoggedInUser, getUserProfile, getWalletTransactions, logoutUser, updateUserProfile } from '../services/api';
 import '../styles/profile.css';
+
+const DEMO_WALLET_BALANCE_PAISE = 50000000; // ₹5,00,000 for profile wallet display
+
+const resolveWalletBalancePaise = (...values) => {
+  const numericValue = values
+    .map((value) => Number(value))
+    .find((value) => Number.isFinite(value));
+
+  return numericValue !== undefined ? numericValue : DEMO_WALLET_BALANCE_PAISE;
+};
+
+const calculateBalanceFromTransactions = (transactions) => {
+  if (!Array.isArray(transactions) || transactions.length === 0) {
+    return DEMO_WALLET_BALANCE_PAISE;
+  }
+  const latest = transactions[0];
+  const balanceDelta = Number(latest?.balanceAfterPaise);
+
+  if (!Number.isFinite(balanceDelta)) {
+    return DEMO_WALLET_BALANCE_PAISE;
+  }
+
+  // The backend stores the transaction result as a delta from the demo starting amount.
+  // Add it to the demo balance so refunded orders return to the full wallet amount.
+  return DEMO_WALLET_BALANCE_PAISE + balanceDelta;
+};
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -44,9 +71,12 @@ const Profile = () => {
     dateOfBirth: '',
     gender: '',
     address: '',
+    walletBalancePaise: resolveWalletBalancePaise(loggedInUser?.walletBalancePaise),
   });
 
   const [formData, setFormData] = useState(profileData);
+  const [walletTransactions, setWalletTransactions] = useState([]);
+  const [walletHistoryLoading, setWalletHistoryLoading] = useState(false);
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -69,13 +99,13 @@ const Profile = () => {
   const [showAddAddressForm, setShowAddAddressForm] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
 
-  const persistUserNameInSession = (name) => {
+  const persistUserStateInSession = (updates = {}) => {
     try {
       const currentUser = getLoggedInUser();
       if (!currentUser) {
         return;
       }
-      window.localStorage.setItem('shopease_user', JSON.stringify({ ...currentUser, name }));
+      window.localStorage.setItem('shopease_user', JSON.stringify({ ...currentUser, ...updates }));
       window.dispatchEvent(new Event('authStateChanged'));
     } catch {
       // no-op
@@ -90,6 +120,7 @@ const Profile = () => {
 
     const loadProfile = async () => {
       try {
+        setWalletHistoryLoading(true);
         const data = await getUserProfile(loggedInUser.id);
         const mappedProfile = {
           name: data?.name || loggedInUser?.name || 'User',
@@ -98,18 +129,35 @@ const Profile = () => {
           dateOfBirth: data?.dateOfBirth || '',
           gender: data?.gender || '',
           address: data?.address || '',
+          walletBalancePaise: resolveWalletBalancePaise(data?.walletBalancePaise, loggedInUser?.walletBalancePaise),
         };
 
         setProfileData(mappedProfile);
         setFormData(mappedProfile);
         setAddresses(Array.isArray(data?.addresses) ? data.addresses : []);
         setImagePreview(data?.profileImage || null);
-        if (mappedProfile.name) {
-          persistUserNameInSession(mappedProfile.name);
+        persistUserStateInSession({
+          name: mappedProfile.name,
+          walletBalancePaise: mappedProfile.walletBalancePaise,
+        });
+
+        try {
+          const transactions = await getWalletTransactions(loggedInUser.id);
+          setWalletTransactions(Array.isArray(transactions) ? transactions : []);
+          // Calculate balance from transactions
+          const balanceFromTransactions = calculateBalanceFromTransactions(transactions);
+          setProfileData((prev) => ({
+            ...prev,
+            walletBalancePaise: balanceFromTransactions,
+          }));
+        } catch {
+          setWalletTransactions([]);
         }
       } catch (error) {
         const message = error?.response?.data?.message || 'Unable to load profile details';
         toast.error(message);
+      } finally {
+        setWalletHistoryLoading(false);
       }
     };
 
@@ -155,6 +203,7 @@ const Profile = () => {
         dateOfBirth: saved?.dateOfBirth || '',
         gender: saved?.gender || '',
         address: saved?.address || '',
+        walletBalancePaise: resolveWalletBalancePaise(saved?.walletBalancePaise, profileData.walletBalancePaise),
       };
 
       setProfileData(updatedProfile);
@@ -162,7 +211,10 @@ const Profile = () => {
       setAddresses(Array.isArray(saved?.addresses) ? saved.addresses : []);
       setImagePreview(saved?.profileImage || imagePreview || null);
       setIsEditingProfile(false);
-      persistUserNameInSession(updatedProfile.name);
+      persistUserStateInSession({
+        name: updatedProfile.name,
+        walletBalancePaise: updatedProfile.walletBalancePaise,
+      });
       toast.success('Profile updated successfully!');
     } catch (error) {
       const message = error?.response?.data?.message || 'Failed to save profile';
@@ -403,6 +455,18 @@ const Profile = () => {
     fileInputRef.current?.click();
   };
 
+  const formatCurrency = (paise) =>
+    new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 2,
+    }).format((Number(paise) || 0) / 100);
+
+  const formatWalletTransactionAmount = (transaction) => {
+    const amount = formatCurrency(transaction?.amountPaise || 0);
+    return transaction?.operation === 'DEBIT' ? `- ${amount}` : `+ ${amount}`;
+  };
+
   return (
     <div className="se-profile-page">
       <TopNavbar />
@@ -432,9 +496,18 @@ const Profile = () => {
               <p>{profileData.email}</p>
               <span className="se-member-since">Member since today</span>
             </div>
-            <button className="se-logout-btn" onClick={handleLogout}>
-              <FaSignOutAlt /> Logout
-            </button>
+            <div className="se-profile-actions">
+              <button className="se-wallet-btn" onClick={() => setActiveSection('payments')} type="button">
+                <FaWallet className="se-wallet-btn-icon" />
+                <span className="se-wallet-btn-copy">
+                  <strong>Wallet</strong>
+                  <small>{formatCurrency(profileData.walletBalancePaise)}</small>
+                </span>
+              </button>
+              <button className="se-logout-btn" onClick={handleLogout} type="button">
+                <FaSignOutAlt /> Logout
+              </button>
+            </div>
           </div>
         </div>
 
@@ -751,12 +824,52 @@ const Profile = () => {
             {activeSection === 'payments' && (
               <div className="se-profile-section">
                 <div className="se-section-header">
-                  <h2>Payment Methods</h2>
+                  <h2>Wallet & Payment Methods</h2>
                 </div>
-                <div className="se-empty-state">
-                  <FaCreditCard />
-                  <p>No payment methods saved</p>
-                  <p className="se-empty-subtext">Add a payment method for convenient checkout</p>
+                <div className="se-wallet-summary-card">
+                  <div className="se-wallet-summary-icon">
+                    <FaWallet />
+                  </div>
+                  <div className="se-wallet-summary-content">
+                    <span className="se-wallet-summary-label">Available wallet balance</span>
+                    <strong className="se-wallet-summary-value">{formatCurrency(profileData.walletBalancePaise)}</strong>
+                    <p>
+                      COD orders reduce this balance after delivery. Refunds add the amount back automatically.
+                    </p>
+                  </div>
+                </div>
+                
+
+                <div className="se-wallet-history-card">
+                  <div className="se-section-header se-wallet-history-header">
+                    <h3>Wallet Transaction History</h3>
+                    <span>{walletTransactions.length} records</span>
+                  </div>
+
+                  {walletHistoryLoading ? (
+                    <div className="se-wallet-history-empty">Loading transactions...</div>
+                  ) : walletTransactions.length ? (
+                    <div className="se-wallet-history-list">
+                      {walletTransactions.map((transaction) => (
+                        <div key={transaction.id} className={`se-wallet-history-item ${transaction.operation === 'DEBIT' ? 'debit' : 'credit'}`}>
+                          <div className="se-wallet-history-left">
+                            <strong>{transaction.operation === 'DEBIT' ? 'Debited' : 'Credited'}</strong>
+                            <span>{transaction.reason || 'Wallet adjustment'}</span>
+                            <small>
+                              {transaction.orderId ? `Order #${transaction.orderId}` : 'Manual adjustment'}
+                              {transaction.createdAt ? ` • ${new Date(transaction.createdAt).toLocaleString('en-IN')}` : ''}
+                            </small>
+                          </div>
+                          <div className="se-wallet-history-right">
+                            <strong>{formatWalletTransactionAmount(transaction)}</strong>
+                            <small>Balance: {formatCurrency(transaction.balanceAfterPaise)}</small>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="se-wallet-history-empty">No wallet transactions yet.</div>
+                  )}
                 </div>
               </div>
             )}

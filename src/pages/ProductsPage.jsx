@@ -48,6 +48,7 @@ function ProductsPage() {
     const params = new URLSearchParams(location.search);
     const categoryId = params.get('categoryId');
     const sub = params.get('subcategory');
+    const search = params.get('search');
 
     if (categoryId) {
       setSelectedCategoryIds([Number(categoryId)]);
@@ -56,6 +57,8 @@ function ProductsPage() {
     if (sub) {
       setSelectedSubcategory(String(sub));
     }
+
+    setSearchTerm(search ? String(search) : '');
   }, [location.search]);
 
   const handleCategoryToggle = (categoryId) => {
@@ -85,7 +88,7 @@ function ProductsPage() {
     if (!selectedCategoryIds.length) {
       // If only subcategory is selected without category, attempt to filter
       return products.filter((product) => {
-        if (selectedSubcategory && product.subcategory !== selectedSubcategory) {
+        if (selectedSubcategory && String(product.subcategory || "").toLowerCase() !== String(selectedSubcategory || "").toLowerCase()) {
           return false;
         }
 
@@ -125,7 +128,7 @@ function ProductsPage() {
       }
 
       if (selectedSubcategory) {
-        if (product.subcategory !== selectedSubcategory) return false;
+        if (String(product.subcategory || "").toLowerCase() !== String(selectedSubcategory || "").toLowerCase()) return false;
       }
 
       const stockQty = Number(product.stockQuantity ?? product.stock ?? 0);
@@ -204,3 +207,5 @@ function ProductsPage() {
 }
 
 export default ProductsPage;
+
+

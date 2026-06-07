@@ -35,10 +35,31 @@ public class Order {
     @Enumerated(EnumType.STRING)
     private OrderStatus status = OrderStatus.PLACED;
 
+    @Enumerated(EnumType.STRING)
+    private ReturnStatus returnStatus = ReturnStatus.NOT_REQUESTED;
+
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
+
+    private String cancellationReason;
+
+    private OffsetDateTime cancelledAt;
+
+    private String returnReason;
+
+    private String returnTrackingNumber;
+
+    private OffsetDateTime returnRequestedAt;
+
+    private OffsetDateTime returnUpdatedAt;
+
+    private OffsetDateTime returnCompletedAt;
+
+    private OffsetDateTime walletDebitedAt;
+
+    private OffsetDateTime walletRefundedAt;
 
     public void addItem(OrderItem item) {
         item.setOrder(this);
@@ -75,8 +96,28 @@ public class Order {
     public void setCodPaymentStatus(CodPaymentStatus codPaymentStatus) { this.codPaymentStatus = codPaymentStatus; }
     public OrderStatus getStatus() { return status; }
     public void setStatus(OrderStatus status) { this.status = status; }
+    public ReturnStatus getReturnStatus() { return returnStatus; }
+    public void setReturnStatus(ReturnStatus returnStatus) { this.returnStatus = returnStatus; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }
     public List<OrderItem> getItems() { return items; }
     public void setItems(List<OrderItem> items) { this.items = items; }
+    public String getCancellationReason() { return cancellationReason; }
+    public void setCancellationReason(String cancellationReason) { this.cancellationReason = cancellationReason; }
+    public OffsetDateTime getCancelledAt() { return cancelledAt; }
+    public void setCancelledAt(OffsetDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+    public String getReturnReason() { return returnReason; }
+    public void setReturnReason(String returnReason) { this.returnReason = returnReason; }
+    public String getReturnTrackingNumber() { return returnTrackingNumber; }
+    public void setReturnTrackingNumber(String returnTrackingNumber) { this.returnTrackingNumber = returnTrackingNumber; }
+    public OffsetDateTime getReturnRequestedAt() { return returnRequestedAt; }
+    public void setReturnRequestedAt(OffsetDateTime returnRequestedAt) { this.returnRequestedAt = returnRequestedAt; }
+    public OffsetDateTime getReturnUpdatedAt() { return returnUpdatedAt; }
+    public void setReturnUpdatedAt(OffsetDateTime returnUpdatedAt) { this.returnUpdatedAt = returnUpdatedAt; }
+    public OffsetDateTime getReturnCompletedAt() { return returnCompletedAt; }
+    public void setReturnCompletedAt(OffsetDateTime returnCompletedAt) { this.returnCompletedAt = returnCompletedAt; }
+    public OffsetDateTime getWalletDebitedAt() { return walletDebitedAt; }
+    public void setWalletDebitedAt(OffsetDateTime walletDebitedAt) { this.walletDebitedAt = walletDebitedAt; }
+    public OffsetDateTime getWalletRefundedAt() { return walletRefundedAt; }
+    public void setWalletRefundedAt(OffsetDateTime walletRefundedAt) { this.walletRefundedAt = walletRefundedAt; }
 }

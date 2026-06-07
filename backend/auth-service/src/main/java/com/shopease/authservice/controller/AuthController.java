@@ -7,6 +7,9 @@ import com.shopease.authservice.dto.MembershipPlanDto;
 import com.shopease.authservice.dto.RegisterRequest;
 import com.shopease.authservice.dto.SubscribeMembershipRequest;
 import com.shopease.authservice.dto.UpdateProfileRequest;
+import com.shopease.authservice.dto.WalletAdjustmentRequest;
+import com.shopease.authservice.dto.WalletAdjustmentResponse;
+import com.shopease.authservice.dto.WalletTransactionDto;
 import com.shopease.authservice.dto.UserMembershipDto;
 import com.shopease.authservice.dto.UserProfileDto;
 import com.shopease.authservice.dto.UserDto;
@@ -66,6 +69,27 @@ public class AuthController {
             @RequestBody @Valid UpdateProfileRequest request
     ) {
         return ResponseEntity.ok(authService.updateProfile(userId, request));
+    }
+
+    @GetMapping("/users/{userId}/wallet")
+    @Operation(summary = "Get wallet summary", description = "Returns the wallet balance for a user")
+    public ResponseEntity<WalletAdjustmentResponse> getWalletSummary(@PathVariable Long userId) {
+        return ResponseEntity.ok(authService.getWalletSummary(userId));
+    }
+
+    @PostMapping("/users/{userId}/wallet/adjust")
+    @Operation(summary = "Adjust wallet", description = "Credits or debits the user wallet balance")
+    public ResponseEntity<WalletAdjustmentResponse> adjustWallet(
+            @PathVariable Long userId,
+            @RequestBody @Valid WalletAdjustmentRequest request
+    ) {
+        return ResponseEntity.ok(authService.adjustWalletBalance(userId, request));
+    }
+
+    @GetMapping("/users/{userId}/wallet/transactions")
+    @Operation(summary = "Get wallet transactions", description = "Returns the credit and debit history for a user wallet")
+    public ResponseEntity<List<WalletTransactionDto>> getWalletTransactions(@PathVariable Long userId) {
+        return ResponseEntity.ok(authService.getWalletTransactions(userId));
     }
 
     @GetMapping("/memberships/plans")

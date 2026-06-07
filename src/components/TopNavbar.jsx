@@ -15,7 +15,7 @@ import {
   FaTimes,
   FaUserCircle,
 } from 'react-icons/fa';
-import { getCartItems, getLoggedInUser, logoutUser } from '../services/api';
+import { getCartItems, getLoggedInUser, logoutUser, getProducts, getWishlistItems } from '../services/api';
 import Support from './Support';
 import GiftCard from './GiftCard';
 import Membership from './Membership';
@@ -38,13 +38,18 @@ function TopNavbar() {
   const [navShellHeight, setNavShellHeight] = useState(0);
   const [query, setQuery] = useState('');
   const [cartCount, setCartCount] = useState(0);
+  const [wishlistCount, setWishlistCount] = useState(0);
   const [isMembershipOpen, setIsMembershipOpen] = useState(false);
   const [isRewardsOpen, setIsRewardsOpen] = useState(false);
   const [isSupportOpen, setIsSupportOpen] = useState(false);
   const [isGiftCardOpen, setIsGiftCardOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [notifCount, setNotifCount] = useState(0);
+  const [allProducts, setAllProducts] = useState([]);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isSearchLoading, setIsSearchLoading] = useState(false);
   const menuRef = useRef(null);
+  const searchRef = useRef(null);
   const navShellRef = useRef(null);
 
   useEffect(() => {
@@ -77,14 +82,68 @@ function TopNavbar() {
   }, []);
 
   useEffect(() => {
+    const syncWishlistCount = () => {
+      try {
+        const items = getWishlistItems();
+        setWishlistCount(items.length);
+      } catch {
+        setWishlistCount(0);
+      }
+    };
+
+    syncWishlistCount();
+    window.addEventListener('storage', syncWishlistCount);
+    window.addEventListener('wishlistUpdated', syncWishlistCount);
+    window.addEventListener('authStateChanged', syncWishlistCount);
+
+    return () => {
+      window.removeEventListener('storage', syncWishlistCount);
+      window.removeEventListener('wishlistUpdated', syncWishlistCount);
+      window.removeEventListener('authStateChanged', syncWishlistCount);
+    };
+  }, []);
+
+  useEffect(() => {
     const closeOnOutsideClick = (event) => {
       if (!menuRef.current?.contains(event.target)) {
         setIsMenuOpen(false);
+      }
+
+      if (!searchRef.current?.contains(event.target)) {
+        setIsSearchOpen(false);
       }
     };
 
     document.addEventListener('mousedown', closeOnOutsideClick);
     return () => document.removeEventListener('mousedown', closeOnOutsideClick);
+  }, []);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const loadProducts = async () => {
+      try {
+        setIsSearchLoading(true);
+        const data = await getProducts();
+        if (isActive) {
+          setAllProducts(Array.isArray(data) ? data : []);
+        }
+      } catch {
+        if (isActive) {
+          setAllProducts([]);
+        }
+      } finally {
+        if (isActive) {
+          setIsSearchLoading(false);
+        }
+      }
+    };
+
+    loadProducts();
+
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -114,13 +173,34 @@ function TopNavbar() {
     return () => window.removeEventListener('resize', updateNavHeight);
   }, [isNavFixed]);
 
+  const normalizedSearch = query.trim().toLowerCase();
+  const suggestedProducts = normalizedSearch
+    ? allProducts
+        .filter((product) => {
+          const haystack = [
+            product?.name,
+            product?.brand,
+            product?.category?.name,
+            product?.category,
+            product?.sellerName,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(normalizedSearch);
+        })
+        .slice(0, 6)
+    : [];
+
   const handleSearchSubmit = (event) => {
     event.preventDefault();
+    if (!query.trim()) return;
+    setIsSearchOpen(false);
+    navigate(`/products?search=${encodeURIComponent(query.trim())}`);
   };
 
   const handleLogout = () => {
     logoutUser();
-    // Dispatch custom event to notify App component
     window.dispatchEvent(new Event('authStateChanged'));
     setIsMenuOpen(false);
     navigate('/login');
@@ -176,15 +256,56 @@ function TopNavbar() {
               Home
             </Link>
 
-            <form className="se-search" onSubmit={handleSearchSubmit}>
+            <form ref={searchRef} className="se-search" onSubmit={handleSearchSubmit}>
               <FaSearch className="se-search-icon" aria-hidden="true" />
               <input
                 type="search"
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setIsSearchOpen(Boolean(event.target.value.trim()));
+                }}
+                onFocus={() => setIsSearchOpen(Boolean(query.trim()))}
                 placeholder="Search for products, brands and more"
                 aria-label="Search products"
               />
+
+              {isSearchOpen ? (
+                <div className="se-search-suggestions" role="listbox" aria-label="Search suggestions">
+                  {isSearchLoading ? (
+                    <div className="se-search-empty">Searching products...</div>
+                  ) : suggestedProducts.length ? (
+                    suggestedProducts.map((product) => (
+                      <button
+                        type="button"
+                        key={product.id}
+                        className="se-search-suggestion"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => {
+                          setIsSearchOpen(false);
+                          setQuery(product?.name || '');
+                          navigate(`/products/${product.id}`);
+                        }}
+                      >
+                        <img
+                          src={product?.imageUrl || product?.images?.[0] || 'https://via.placeholder.com/48x48'}
+                          alt={product?.name || 'Product'}
+                          className="se-search-suggestion-img"
+                        />
+                        <span className="se-search-suggestion-text">
+                          <strong>{product?.name}</strong>
+                          <small>
+                            {product?.brand || 'Brand'}
+                            {product?.category?.name || product?.category ? ` • ${product?.category?.name || product?.category}` : ''}
+                          </small>
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="se-search-empty">No matching items found.</div>
+                  )}
+                </div>
+              ) : null}
             </form>
 
             <div className="se-nav-right">
@@ -199,6 +320,11 @@ function TopNavbar() {
                 </span>
                 {notifCount > 0 && <strong className="se-notif-badge">{notifCount}</strong>}
               </button>
+
+              <Link to="/wishlist" className="se-wishlist-icon-btn" aria-label="View wishlist" title="Wishlist">
+                <FaHeart />
+                {wishlistCount > 0 && <span className="se-wishlist-count">{wishlistCount}</span>}
+              </Link>
 
               <Link to="/cart" className="se-cart-btn" aria-label="Open cart">
                 <span className="se-action-icon" aria-hidden="true">

@@ -1,0 +1,519 @@
+.se-promo-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(15, 23, 42, 0.68);
+  backdrop-filter: blur(12px);
+}
+
+.se-promo-modal-content {
+  position: relative;
+  width: min(1120px, 96%);
+  height: min(86vh, 900px);
+  max-height: 86vh;
+  overflow: hidden;
+  border-radius: 32px;
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  box-shadow: 0 34px 90px rgba(15, 23, 42, 0.42);
+}
+
+.se-promo-modal-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 999px;
+  color: #0f172a;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 26px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.se-promo-modal-close:hover {
+  transform: translateY(-1px) scale(1.02);
+  background: #ffffff;
+  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.2);
+}
+
+/* ============================================
+   PROMO MODAL LAYOUT
+   ============================================ */
+.se-promo-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ============================================
+   LEFT SIDE - IMAGE CAROUSEL
+   ============================================ */
+.se-promo-carousel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #000;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.se-carousel-image-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.se-carousel-track {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  transition: transform 0.8s ease-in-out;
+}
+
+.se-carousel-slide {
+  flex: 0 0 100%;
+  width: 100%;
+  height: 100%;
+}
+
+.se-carousel-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.se-carousel-indicators {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.se-indicator {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+}
+
+.se-indicator.active {
+  background: #ffffff;
+  width: 32px;
+  border-radius: 999px;
+}
+
+.se-indicator:hover {
+  background: rgba(255, 255, 255, 0.8);
+}
+
+/* ============================================
+   RIGHT SIDE - PROFESSIONAL CARDS
+   ============================================ */
+.se-promo-cards-container {
+  display: flex;
+  flex-direction: column;
+  padding: 28px 32px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: linear-gradient(135deg, #f8fafc 0%, #ffffff 100%);
+}
+
+.se-promo-header {
+  margin-bottom: 24px;
+}
+
+.se-promo-main-title {
+  margin: 0 0 8px;
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.se-promo-subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.se-promo-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+  flex: 1;
+}
+
+/* ============================================
+   PROFESSIONAL CARDS
+   ============================================ */
+.se-promo-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 18px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.06);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  text-align: center;
+}
+
+.se-promo-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(59, 130, 246, 0.4);
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.12);
+}
+
+.se-card-icon-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+  margin-bottom: 12px;
+  transition: all 0.3s ease;
+}
+
+.se-promo-card:hover .se-card-icon-wrapper {
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  transform: scale(1.08);
+}
+
+.se-card-icon {
+  font-size: 1.6rem;
+  color: #3b82f6;
+  transition: color 0.3s ease;
+}
+
+.se-promo-card:hover .se-card-icon {
+  color: #ffffff;
+}
+
+.se-card-title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1e293b;
+  line-height: 1.3;
+}
+
+.se-card-badge {
+  margin: 0;
+  font-size: 1.3rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, #fbb040, #ffaa00);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.se-card-description {
+  margin: 0;
+  font-size: 0.9rem;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+/* CTA Card Special Styling */
+.se-promo-card-cta {
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  border-color: #3b82f6;
+}
+
+.se-promo-card-cta:hover {
+  border-color: #1d4ed8;
+  box-shadow: 0 20px 44px rgba(59, 130, 246, 0.28);
+}
+
+.se-promo-card-cta .se-card-icon-wrapper {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.se-promo-card-cta .se-card-icon {
+  color: #ffffff;
+}
+
+.se-promo-card-cta .se-card-title,
+.se-promo-card-cta .se-card-description {
+  color: #ffffff;
+}
+
+.se-promo-card-cta:hover .se-card-icon-wrapper {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* ============================================
+   PRODUCT CARDS (Replacing Placeholder Cards)
+   ============================================ */
+.se-promo-products-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.se-promo-product-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  overflow: hidden;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  background: #ffffff;
+}
+
+.se-promo-product-card:hover {
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  transform: translateY(-3px);
+}
+
+.se-promo-product-image-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+  background: #f1f5f9;
+  overflow: hidden;
+}
+
+.se-promo-product-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.se-promo-product-card:hover .se-promo-product-image {
+  transform: scale(1.08);
+}
+
+.se-promo-discount-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: white;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.se-promo-wishlist-btn {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.95);
+  color: #d52d5f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-size: 1rem;
+}
+
+.se-promo-wishlist-btn:hover {
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: scale(1.1);
+}
+
+.se-promo-product-info {
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  flex: 1;
+}
+
+.se-promo-product-name {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #1e293b;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.se-promo-product-rating {
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+}
+
+.se-promo-rating-value {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: #f59e0b;
+}
+
+.se-promo-product-price {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.se-promo-product-price strong {
+  font-size: 0.95rem;
+  color: #1e293b;
+}
+
+.se-promo-strike {
+  font-size: 0.75rem;
+  color: #94a3b8;
+  text-decoration: line-through;
+}
+
+.se-promo-add-to-cart-btn {
+  width: 100%;
+  padding: 6px;
+  background: linear-gradient(135deg, #3b82f6, #2563eb);
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.se-promo-add-to-cart-btn:hover {
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
+@media (max-width: 1100px) {
+  .se-promo-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .se-promo-carousel {
+    min-height: 350px;
+  }
+
+  .se-promo-cards-container {
+    padding: 24px;
+  }
+}
+
+@media (max-width: 768px) {
+  .se-promo-modal-overlay {
+    padding: 12px;
+  }
+
+  .se-promo-modal-content {
+    max-height: 96vh;
+    border-radius: 22px;
+  }
+
+  .se-promo-carousel {
+    min-height: 300px;
+  }
+
+  .se-promo-cards-container {
+    padding: 20px 16px;
+  }
+
+  .se-promo-main-title {
+    font-size: 1.5rem;
+  }
+
+  .se-promo-cards-grid {
+    gap: 12px;
+  }
+
+  .se-carousel-indicators {
+    bottom: 16px;
+  }
+}
+
+@media (max-width: 520px) {
+  .se-promo-modal-close {
+    top: 12px;
+    right: 12px;
+    width: 38px;
+    height: 38px;
+  }
+
+  .se-promo-main-title {
+    font-size: 1.3rem;
+  }
+
+  .se-promo-subtitle {
+    font-size: 0.85rem;
+  }
+
+  .se-promo-carousel {
+    min-height: 250px;
+  }
+
+  .se-promo-card {
+    padding: 18px 14px;
+  }
+
+  .se-card-icon-wrapper {
+    width: 48px;
+    height: 48px;
+  }
+
+  .se-card-icon {
+    font-size: 1.4rem;
+  }
+
+  .se-card-title {
+    font-size: 0.95rem;
+  }
+
+  .se-card-badge {
+    font-size: 1.1rem;
+  }
+
+  .se-card-description {
+    font-size: 0.8rem;
+  }
+}

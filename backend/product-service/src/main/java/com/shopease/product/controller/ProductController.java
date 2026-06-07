@@ -40,7 +40,7 @@ public class ProductController {
         return ResponseEntity.ok(productService.updateProduct(id, dto));
     }
 
-    @PatchMapping("/{id}/stock")
+    @PutMapping("/{id}/stock")
     public ResponseEntity<ProductDto> updateStock(@PathVariable Long id, @RequestBody Map<String, Integer> payload) {
         return ResponseEntity.ok(productService.updateStock(id, payload.get("stockQuantity")));
     }

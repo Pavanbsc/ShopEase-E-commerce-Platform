@@ -4,7 +4,7 @@ import { FaStar, FaMinus, FaPlus, FaHeart, FaTrash, FaCheck } from 'react-icons/
 import { toast } from 'react-toastify';
 import TopNavbar from '../components/TopNavbar';
 import Footer from '../components/Footer';
-import { getCartItems, removeProductFromCart, updateCartItemQuantity, getLoggedInUser } from '../services/api';
+import { getCartItems, removeProductFromCart, updateCartItemQuantity, getLoggedInUser, getProducts } from '../services/api';
 import '../styles/cart-premium.css';
 
 function Cart() {
@@ -21,7 +21,25 @@ function Cart() {
           return;
         }
         const cartItems = await getCartItems();
-        setItems(cartItems);
+        
+        // Fetch all products to get latest images
+        const allProducts = await getProducts({ limit: 1000 });
+        const productMap = new Map(allProducts.map(p => [p.id, p]));
+        
+        // Enrich cart items with current product data (particularly images)
+        const enrichedItems = cartItems.map(cartItem => {
+          const currentProduct = productMap.get(cartItem.productId);
+          if (currentProduct && currentProduct.images && currentProduct.images.length > 0) {
+            return {
+              ...cartItem,
+              image: currentProduct.images[0],
+              imageUrl: currentProduct.images[0],
+            };
+          }
+          return cartItem;
+        });
+        
+        setItems(enrichedItems);
       } catch (err) {
         toast.error('Failed to load cart');
         console.error('Error loading cart:', err);

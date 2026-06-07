@@ -67,7 +67,7 @@ function SubcategoryGrid({ category }) {
               key={`${category.slug}-${sub.slug}-${idx}`}
               type="button"
               className="se-minimal-card"
-              onClick={() => navigate(`/products?categoryId=${category.id}&subcategory=${sub.slug}`)}
+              onClick={() => navigate(`/products?categoryId=${category.id}&subcategory=${sub.name}`)}
             >
               <div className="se-minimal-card-image">
                 {imageSrc ? (
@@ -99,3 +99,4 @@ function SubcategoryGrid({ category }) {
 }
 
 export default SubcategoryGrid;
+
